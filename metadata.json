@@ -3,7 +3,7 @@
     "Id": "org.kde.plasma.navidrome",
     "Name": "Navidrome Player",
     "Description": "Play and control Navidrome from Plasma",
-    "Version": "0.1",
+    "Version": "0.2",
     "License": "GPL-2.0-or-later",
     "Authors": [
       {
