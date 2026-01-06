@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtMultimedia
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -16,12 +17,32 @@ PlasmoidItem {
     readonly property bool configValid: serverUrl.length > 0 && username.length > 0 && password.length > 0
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
         || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property bool verticalPanel: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    readonly property int panelCompactWidth: PlasmaCore.Units.gridUnit * 12
+    readonly property int panelCompactHeight: PlasmaCore.Units.gridUnit * 2
+    readonly property int desktopDefaultWidth: PlasmaCore.Units.gridUnit * 6
+    readonly property int desktopDefaultHeight: PlasmaCore.Units.gridUnit * 12
+
+    width: inPanel ? panelCompactWidth : desktopDefaultWidth
+    height: inPanel ? panelCompactHeight : desktopDefaultHeight
+    implicitWidth: width
+    implicitHeight: height
+
+    Layout.minimumWidth: inPanel ? (verticalPanel ? panelCompactHeight : panelCompactWidth) : -1
+    Layout.preferredWidth: inPanel ? Layout.minimumWidth : -1
+    Layout.minimumHeight: inPanel ? (verticalPanel ? panelCompactWidth : panelCompactHeight) : -1
+    Layout.preferredHeight: inPanel ? Layout.minimumHeight : -1
+
+    switchWidth: inPanel ? (verticalPanel ? panelCompactHeight : panelCompactWidth) : desktopDefaultWidth
+    switchHeight: inPanel ? (verticalPanel ? panelCompactWidth : panelCompactHeight) : desktopDefaultHeight
 
     property var currentSong: null
+    property bool currentSongStarred: false
     property var queue: []
     property var history: []
     property bool loading: false
     property string statusText: ""
+    property string transientStatusText: ""
 
     readonly property bool isPlaying: player.playbackState === MediaPlayer.PlayingState
     readonly property string titleText: currentSong && currentSong.title ? currentSong.title : "Nothing playing"
@@ -64,13 +85,16 @@ PlasmoidItem {
     onConfigValidChanged: {
         if (configValid) {
             statusText = ""
+            transientStatusText = ""
             queue = []
             history = []
             currentSong = null
+            currentSongStarred = false
             startPlaybackIfIdle()
         } else {
             stopPlayback()
             statusText = "Configure the widget to start playback"
+            transientStatusText = ""
         }
     }
 
@@ -85,8 +109,10 @@ PlasmoidItem {
     function stopPlayback() {
         player.stop()
         currentSong = null
+        currentSongStarred = false
         queue = []
         history = []
+        transientStatusText = ""
     }
 
     function startPlaybackIfIdle() {
@@ -148,6 +174,7 @@ PlasmoidItem {
             history.push(currentSong)
         }
         currentSong = song
+        currentSongStarred = !!song.starred
         statusText = ""
         player.source = streamUrl(song.id)
         player.play()
@@ -172,22 +199,40 @@ PlasmoidItem {
         if (!configValid || !currentSong) {
             return
         }
-        var target = currentSong.starred ? "unstar" : "star"
+        var target = currentSongStarred ? "unstar" : "star"
         apiRequest(target, { id: currentSong.id }, function() {
-            currentSong.starred = !currentSong.starred
-            statusText = currentSong.starred ? "Liked" : "Unliked"
+            currentSongStarred = !currentSongStarred
+            currentSong.starred = currentSongStarred
+            transientStatusText = currentSongStarred ? "Liked" : "Unliked"
         }, function(errorMessage) {
+            transientStatusText = ""
             statusText = errorMessage
         })
     }
 
+    function coverArtId(song) {
+        if (!song) {
+            return ""
+        }
+        if (song.coverArt !== undefined && song.coverArt !== null && song.coverArt !== "") {
+            return song.coverArt
+        }
+        if (song.albumId !== undefined && song.albumId !== null && song.albumId !== "") {
+            return song.albumId
+        }
+        if (song.id !== undefined && song.id !== null && song.id !== "") {
+            return song.id
+        }
+        return ""
+    }
+
     function coverUrl(coverId) {
-        if (!configValid || !coverId) {
+        if (!configValid || coverId === undefined || coverId === null || coverId === "") {
             return ""
         }
         var params = authParams(false)
         params.id = coverId
-        return endpointUrl("coverArt") + "?" + buildQuery(params)
+        return endpointUrl("getCoverArt") + "?" + buildQuery(params)
     }
 
     function streamUrl(songId) {

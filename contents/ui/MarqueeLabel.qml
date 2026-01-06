@@ -1,7 +1,11 @@
 import QtQuick
+import org.kde.plasma.components as PlasmaComponents3
 
 Item {
     id: root
+    implicitWidth: label.implicitWidth
+    implicitHeight: label.implicitHeight
+    height: implicitHeight
     property alias text: label.text
     property alias font: label.font
     property alias color: label.color
@@ -14,10 +18,12 @@ Item {
 
     clip: true
 
-    Text {
+    PlasmaComponents3.Label {
         id: label
         anchors.verticalCenter: parent.verticalCenter
         x: 0
+        width: implicitWidth
+        height: implicitHeight
         text: ""
         elide: Text.ElideNone
         wrapMode: Text.NoWrap
